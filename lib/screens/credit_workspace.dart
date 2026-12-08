@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/credit_account.dart';
 import '../models/credit_engine.dart';
 import '../services/credit_service.dart';
+import '../services/contract_flow_service.dart';
 import '../services/local_database_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/document_files.dart';
@@ -29,6 +30,7 @@ class CreditWorkspace extends StatefulWidget {
 
 class _CreditWorkspaceState extends State<CreditWorkspace> {
   final service = CreditService();
+  final contracts = ContractFlowService();
   final search = TextEditingController();
   StreamSubscription<void>? subscription;
   late int tab = widget.initialTab;
@@ -94,6 +96,14 @@ class _CreditWorkspaceState extends State<CreditWorkspace> {
     await run(() async {
       final id = await service.create(data['purpose'] as String,
           data['terms'] as CreditTerms, data['profile'] as FinancialProfile);
+      final images = data['identityDocs'] as Map<String, dynamic>;
+      for (final side in const ['front', 'back']) {
+        final image = images[side] as Map?;
+        if (image != null) {
+          await contracts.saveIdentity(
+              id, side, base64Decode(image['bytes'] as String));
+        }
+      }
       if (data['send'] == true) {
         try {
           await service.submit(id);
@@ -456,6 +466,13 @@ class _CreditWorkspaceState extends State<CreditWorkspace> {
     final apps = applications;
     final client = user.role == UserRole.client;
     final manager = user.role == UserRole.manager;
+    final contractAlerts = apps.where((a) {
+      final contract = a['contractFlow'] as Map?;
+      return client
+          ? ['pendingSignature', 'newSignature'].contains(contract?['status'])
+          : manager &&
+              ['toCreate', 'signatureReview'].contains(contract?['status']);
+    }).toList();
     final pending = apps.where((a) => a['status'] == stage).toList();
     final featured = client
         ? (apps.isEmpty ? null : apps.first)
@@ -542,6 +559,19 @@ class _CreditWorkspaceState extends State<CreditWorkspace> {
         children: [
           heading(client ? 'Tu próximo paso.' : 'Tu día, en orden.',
               'Hola, ${user.name}.'),
+          if (contractAlerts.isNotEmpty) ...[
+            Card(
+                child: ListTile(
+              leading: const Icon(Icons.draw_outlined),
+              title: Text(client
+                  ? 'Tienes un contrato pendiente de firma'
+                  : 'Tienes contratos por revisar'),
+              subtitle: Text('${contractAlerts.length} pendiente(s)'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => open(contractAlerts.first),
+            )),
+            const SizedBox(height: 12),
+          ],
           Reveal(child: manager ? _portfolioSummary(featured) : hero),
           const SizedBox(height: 8),
           SectionHeading(client ? 'Tus solicitudes' : 'Solicitudes recientes',
@@ -565,6 +595,7 @@ class _CreditWorkspaceState extends State<CreditWorkspace> {
 
   Widget requests() {
     final apps = applications;
+    final contracts = apps.where((a) => a['contractFlow'] is Map).toList();
     final visible = apps.where((a) {
       final status = a['status'];
       final matches = filter == 'all' ||
@@ -596,6 +627,19 @@ class _CreditWorkspaceState extends State<CreditWorkspace> {
           heading(
               user.role == UserRole.client ? 'Mis solicitudes' : 'Solicitudes',
               'Cada proyecto tiene su próximo paso.'),
+          if (contracts.isNotEmpty && user.role == UserRole.client)
+            Card(
+                child: ExpansionTile(
+                    title: const Text('Mis contratos'),
+                    children: contracts
+                        .map((a) => ListTile(
+                              title: Text(a['purpose'] as String),
+                              subtitle: Text(ContractFlowService.statusLabel(
+                                  (a['contractFlow'] as Map)['status']
+                                      as String?)),
+                              onTap: () => open(a),
+                            ))
+                        .toList())),
           _requestSummary(apps),
           const SizedBox(height: 16),
           if (user.role == UserRole.client) ...[

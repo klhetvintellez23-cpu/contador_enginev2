@@ -1,6 +1,9 @@
 # ContadorEngine · Gestión crediticia local
 
 Aplicación Flutter para administrar clientes, préstamos, cobros, capital y reportes.
+El módulo de solicitudes incluye fotos de identidad ficticias, contrato local,
+firma dibujada y revisión manual por Gerencia. Consulta el
+[flujo de documentos y contratos](docs/flujo-documentos-contratos.md).
 Administración utiliza Inicio, Solicitudes, Cartera y Perfil. Cartera conserva
 las funciones originales de clientes, préstamos directos, cobros e informes.
 Los ajustes del negocio se encuentran en Perfil. El solicitante utiliza Inicio,

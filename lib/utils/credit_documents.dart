@@ -8,12 +8,32 @@ import '../models/panama_credit.dart';
 import 'document_files.dart';
 
 class CreditDocuments {
+  static Map<String, dynamic> _publicApplication(Map<String, dynamic> app) {
+    final copy = Map<String, dynamic>.from(app)..remove('identityDocs');
+    final flow = copy['contractFlow'];
+    if (flow is Map) {
+      copy['contractFlow'] = {
+        ...flow,
+        'versions': (flow['versions'] as List? ?? []).map((raw) {
+          final version = Map<String, dynamic>.from(raw as Map)
+            ..remove('finalPdf');
+          version['signatures'] = (version['signatures'] as List? ?? [])
+              .map((item) =>
+                  Map<String, dynamic>.from(item as Map)..remove('bytes'))
+              .toList();
+          return version;
+        }).toList(),
+      };
+    }
+    return copy;
+  }
+
   static Map<String, dynamic> report(
           CreditService service, Map<String, dynamic> app) =>
       {
         'version': 2,
         'exportedAt': DateTime.now().toIso8601String(),
-        'application': app,
+        'application': _publicApplication(app),
         if (app['status'] == 'approved')
           'financialStatus': service.lifecycle(app).name,
         'creditAccount': service.account(app['id'] as String),
@@ -174,7 +194,8 @@ class CreditDocuments {
             'Regimen: ${data['lenderType'] ?? 'PENDIENTE'} | Deudor: ${data['borrowerName'] ?? 'PENDIENTE'}'),
         pw.Text(
             'Fecha: ${data['date'] ?? 'PENDIENTE'} | Destino: ${data['purpose'] ?? 'PENDIENTE'}'),
-        pw.Text('La propuesta tiene vigencia durante el dia de emision. Una vez aceptada, rigen el plazo y las condiciones pactadas.'),
+        pw.Text(
+            'La propuesta tiene vigencia durante el dia de emision. Una vez aceptada, rigen el plazo y las condiciones pactadas.'),
         pw.Text(
             'Desembolso neto: ${_usd(data['netDisbursementCents'] as num?)}. Sin retenciones ni cancelaciones de otras deudas.'),
         pw.Text('Seguro: ${data['insuranceEvidence'] ?? 'No contratado'}'),
@@ -248,5 +269,85 @@ class CreditDocuments {
             ]));
     return DocumentFiles.save(
         'Contrato_borrador_${app['id']}.pdf', await doc.save());
+  }
+
+  /// The PDF shows the signed-content digest. Its own SHA-256 is stored beside
+  /// the immutable bytes in Hive: a file cannot contain its own final hash.
+  static Future<List<int>> finalContractPdfBytes(Map<String, dynamic> app,
+      Map<String, dynamic> version, Map<String, dynamic> finalEvidence) async {
+    final terms =
+        CreditTerms.fromMap(Map<String, dynamic>.from(app['terms'] as Map));
+    final plan = CreditEngine.schedule(
+        terms, DateTime.parse(app['approvedAt'] as String));
+    final signature = (version['signatures'] as List).last as Map;
+    final regular =
+        pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf'));
+    final bold =
+        pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf'));
+    final pdf =
+        pw.Document(theme: pw.ThemeData.withFont(base: regular, bold: bold));
+    final fields = Map<String, dynamic>.from(version['fields'] as Map);
+    pdf.addPage(pw.MultiPage(
+        build: (_) => [
+              pw.Text('CONTRATO DEMOSTRATIVO',
+                  style: pw.TextStyle(
+                      fontSize: 18, fontWeight: pw.FontWeight.bold)),
+              pw.Text(
+                  'Firma electrónica simple dibujada. Revisión visual manual.'),
+              pw.Text(
+                  'Contrato ${version['id']} · versión ${version['number']}'),
+              pw.Text(
+                  'Solicitante: ${app['applicant']} · Cédula: ${fields['borrowerId']}'),
+              pw.Text('Monto: USD ${terms.principal.toStringAsFixed(2)} · '
+                  'Tasa nominal anual: ${terms.annualRate}% · ${terms.months} meses'),
+              pw.Text(
+                  'Sistema: ${terms.method.name} · Destino: ${app['purpose']}'),
+              ..._conditions(terms),
+              pw.SizedBox(height: 8),
+              pw.Text('Cuotas estimadas al aprobar la solicitud'),
+              pw.TableHelper.fromTextArray(
+                headers: const [
+                  'Cuota',
+                  'Capital',
+                  'Interés',
+                  'Seguro',
+                  'FECI',
+                  'Total'
+                ],
+                data: plan
+                    .map((row) => [
+                          row.number,
+                          ...[
+                            row.principalCents,
+                            row.interestCents,
+                            row.insuranceCents,
+                            row.feciCents,
+                            row.totalCents,
+                          ].map((cents) => (cents / 100).toStringAsFixed(2)),
+                        ])
+                    .toList(),
+                cellStyle: const pw.TextStyle(fontSize: 8),
+              ),
+              pw.SizedBox(height: 10),
+              for (final entry in PanamaContract.fields.entries)
+                pw.Text('${entry.value}: '
+                    '${fields[entry.key] ?? finalEvidence[entry.key] ?? 'Pendiente'}'),
+              pw.Text('Fecha de aceptación: ${signature['acceptedAt']}'),
+              pw.Text('Firma del cliente:'),
+              pw.Image(
+                  pw.MemoryImage(base64Decode(signature['bytes'] as String)),
+                  height: 70),
+              pw.Text('Referencia del prestamista: '
+                  '${finalEvidence['signedDocument']}'),
+              pw.Text('Copia entregada: ${finalEvidence['copyDelivery']}'),
+              pw.Text('Revisión: '
+                  '${(version['reviews'] as List).last['reviewedAt']} por '
+                  '${(version['reviews'] as List).last['reviewedBy']}'),
+              pw.SizedBox(height: 12),
+              pw.Text(
+                  'SHA-256 del contenido aceptado: ${version['contractHash']}',
+                  style: const pw.TextStyle(fontSize: 8)),
+            ]));
+    return pdf.save();
   }
 }

@@ -93,12 +93,13 @@ void main() {
     await tester.enterText(
         find.byType(TextFormField).at(1), 'Compra de equipo');
     await tap(tester, find.text('Continuar'));
-    expect(find.text('Paso 2 de 3'), findsOneWidget);
+    expect(find.text('Tu capacidad de pago'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).at(0), '2000');
     await tester.enterText(find.byType(TextFormField).at(1), '600');
     await tester.enterText(find.byType(TextFormField).at(2), '100');
     await tap(tester, find.text('Continuar'));
-    expect(find.text('Paso 3 de 3'), findsOneWidget);
+    expect(find.text('Comprueba las condiciones y tus datos antes de enviar.'),
+        findsOneWidget);
     await screenshot(tester, 'solicitud-revision-390');
     await tap(tester, find.text('Enviar solicitud'));
     expect(service.applications.single['status'], 'submitted');
@@ -152,6 +153,16 @@ void main() {
           find.byType(TextFormField).last, 'Acuerdo administrativo');
       await tap(tester, find.text('Confirmar'));
       expect(service.applications.single['status'], 'approved');
+      // Exercise the historical approval path; the new contract path has its
+      // own role and integrity tests.
+      await tester.runAsync(() => db.transaction('test:legacy_contract', (state) {
+            final apps = LocalDatabaseService.rowsOf(state, 'applications');
+            apps.single.remove('contractFlow');
+            state['applications'] = apps;
+          }));
+      // ignore: invalid_use_of_protected_member
+      tester.state<State>(find.byType(CreditDetailScreen)).setState(() {});
+      await tester.pumpAndSettle();
       expect(PortfolioLedger.availableCash(db.readSnapshot()), 2000);
       expect(find.text('Registrar pago'), findsNothing);
       await tap(tester, find.text('Formalizar crédito'));
@@ -224,7 +235,7 @@ void main() {
               .join(' | '));
       expect(service.account(id)!['status'], 'formalized');
       expect(PortfolioLedger.availableCash(db.readSnapshot()), 2000);
-      await tap(tester, find.text('Registrar desembolso'));
+      await tap(tester, find.text('Registrar entrega del dinero'));
       await screenshot(tester, 'desembolso-390');
       await tester.enterText(find.byType(TextFormField).last, 'Entrega 001');
       // Dismiss the transient confirmation before interacting at the bottom.
@@ -236,7 +247,8 @@ void main() {
       await tap(tester, find.text('OK'));
       await tap(tester, find.byType(CheckboxListTile));
       await tap(
-          tester, find.widgetWithText(FilledButton, 'Registrar desembolso'));
+          tester,
+          find.widgetWithText(FilledButton, 'Registrar entrega del dinero'));
       expect(service.account(id)!['status'], 'active');
       expect(PortfolioLedger.availableCash(db.readSnapshot()), 1000);
       expect(db.readSnapshot()['loans'] ?? [], isEmpty);

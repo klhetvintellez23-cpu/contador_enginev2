@@ -4,6 +4,7 @@ import '../models/credit_engine.dart';
 import '../models/credit_account.dart';
 import '../models/panama_credit.dart';
 import 'local_database_service.dart';
+import 'contract_flow_service.dart';
 
 enum ApplicationStatus {
   draft,
@@ -225,6 +226,10 @@ class CreditService {
           a['quotedSchedule'] = CreditEngine.schedule(terms, start)
               .map((r) => r.toMap())
               .toList();
+          a['contractFlow'] = {
+            'status': 'toCreate',
+            'versions': <dynamic>[],
+          };
         }
       }, roles: {UserRole.analyst, UserRole.compliance, UserRole.manager});
   List<Map<String, dynamic>> balance(Map<String, dynamic> a, {DateTime? asOf}) {
@@ -255,6 +260,7 @@ class CreditService {
           throw StateError(
               'Esta solicitud no está pendiente de formalización.');
         }
+        ContractFlowService.validateEvidence(app);
         if (acceptanceReference.trim().length < 5) {
           throw ArgumentError('Registra la referencia del acuerdo aceptado.');
         }
@@ -269,14 +275,27 @@ class CreditService {
         }
         final terms =
             CreditTerms.fromMap(Map<String, dynamic>.from(app['terms'] as Map));
-        if (contract == null) {
+        final flow = app['contractFlow'] as Map?;
+        final currentVersion =
+            flow == null ? null : (flow['versions'] as List).last as Map;
+        final contractFields = currentVersion == null
+            ? contract
+            : <String, dynamic>{
+                ...Map<String, dynamic>.from(currentVersion['fields'] as Map),
+                ...Map<String, dynamic>.from(
+                    currentVersion['finalEvidence'] as Map),
+                'accepted': true,
+                'identityVerified': true,
+                'product': 'personalMonthlyVoluntary',
+              };
+        if (contractFields == null) {
           throw ArgumentError(
               'Completa el documento contractual y su evidencia.');
         }
         final customer = LocalDatabaseService.rowsOf(s, 'customers')
             .firstWhere((c) => c['id'].toString() == customerId);
         final document = PanamaContract.snapshot(
-            contract,
+            contractFields,
             terms,
             customer['name'] as String,
             app['purpose'] as String,

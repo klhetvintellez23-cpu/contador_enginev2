@@ -1,4 +1,5 @@
 import 'support/panama_contract_fixture.dart';
+import 'support/contract_flow_fixture.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,7 @@ void main() {
     await login('cliente');
     final id = await service.create('Compra de equipo', terms,
         const FinancialProfile(income: 2000, expenses: 600, debtPayments: 100));
+    await addDemoIdentity(id, database: db);
     await service.submit(id);
     await login('analista');
     await service.evaluate(id);
@@ -44,6 +46,7 @@ void main() {
     await service.decide(id, 'advance', 'Documentación revisada');
     await login('admin');
     await service.decide(id, 'advance', 'Solicitud aprobada');
+    await confirmDemoContract(id, db, service);
     return id;
   }
 

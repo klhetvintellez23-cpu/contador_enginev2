@@ -1,4 +1,5 @@
 import 'support/panama_contract_fixture.dart';
+import 'support/contract_flow_fixture.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -97,6 +98,7 @@ void main() {
         'Comprar equipo',
         const CreditTerms(principal: 1000, annualRate: 12, months: 12),
         const FinancialProfile(income: 2000, expenses: 500, debtPayments: 0));
+    await addDemoIdentity(id, database: db);
     await service.submit(id);
     await db.signIn('analista@contador.local', 'ContadorLocal2026!');
     await service.evaluate(id);
@@ -105,6 +107,7 @@ void main() {
     await service.decide(id, 'advance', 'Documentación conforme');
     await db.signIn('admin@contador.local', 'ContadorLocal2026!');
     await service.decide(id, 'advance', 'Aprobación registrada');
+    await confirmDemoContract(id, db, service);
     final provider = DebtProvider();
     addTearDown(provider.dispose);
     await provider.fetchAll();

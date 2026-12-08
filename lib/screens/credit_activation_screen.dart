@@ -33,6 +33,11 @@ class _CreditActivationScreenState extends State<CreditActivationScreen> {
     super.initState();
     final app =
         service.applications.firstWhere((a) => a['id'] == widget.applicationId);
+    final contractFlow = app['contractFlow'] as Map?;
+    if (contractFlow?['status'] == 'confirmed') {
+      reference.text =
+          ((contractFlow!['versions'] as List).last as Map)['id'] as String;
+    }
     final linkedId = app['customerId']?.toString();
     if (LocalDatabaseService.rowsOf(service.db.readPortfolio(), 'customers')
         .any((c) => c['id'].toString() == linkedId)) {
@@ -145,7 +150,7 @@ class _CreditActivationScreenState extends State<CreditActivationScreen> {
             : 0;
     final title = switch (state) {
       CreditLifecycle.awaitingFormalization => 'Formalizar crédito',
-      CreditLifecycle.formalized => 'Registrar desembolso',
+      CreditLifecycle.formalized => 'Registrar entrega del dinero',
       CreditLifecycle.legacy => 'Conciliar crédito anterior',
       _ => 'Crédito activo'
     };
@@ -225,43 +230,45 @@ class _CreditActivationScreenState extends State<CreditActivationScreen> {
                             ],
                             if (state ==
                                 CreditLifecycle.awaitingFormalization) ...[
-                              PanamaContractFields(
-                                  onChanged: (data) => contractData = data),
-                              OutlinedButton.icon(
-                                  icon: const Icon(Icons.download),
-                                  label: const Text(
-                                      'Descargar borrador contractual'),
-                                  onPressed: busy
-                                      ? null
-                                      : () async {
-                                          try {
-                                            final selected = customers
-                                                .where((c) =>
-                                                    c['id'].toString() ==
-                                                    customerId)
-                                                .firstOrNull;
-                                            final path = await CreditDocuments
-                                                .exportContractDraft(
-                                                    app,
-                                                    contractData,
-                                                    selected?['name']
-                                                            as String? ??
-                                                        app['applicant']
-                                                            as String);
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(SnackBar(
-                                                      content: Text(
-                                                          'Borrador guardado: $path')));
+                              if (app['contractFlow'] == null) ...[
+                                PanamaContractFields(
+                                    onChanged: (data) => contractData = data),
+                                OutlinedButton.icon(
+                                    icon: const Icon(Icons.download),
+                                    label: const Text(
+                                        'Descargar borrador contractual'),
+                                    onPressed: busy
+                                        ? null
+                                        : () async {
+                                            try {
+                                              final selected = customers
+                                                  .where((c) =>
+                                                      c['id'].toString() ==
+                                                      customerId)
+                                                  .firstOrNull;
+                                              final path = await CreditDocuments
+                                                  .exportContractDraft(
+                                                      app,
+                                                      contractData,
+                                                      selected?['name']
+                                                              as String? ??
+                                                          app['applicant']
+                                                              as String);
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(SnackBar(
+                                                        content: Text(
+                                                            'Borrador guardado: $path')));
+                                              }
+                                            } catch (e) {
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(SnackBar(
+                                                        content: Text('$e')));
+                                              }
                                             }
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(SnackBar(
-                                                      content: Text('$e')));
-                                            }
-                                          }
-                                        }),
+                                          }),
+                              ],
                               const SizedBox(height: 20),
                             ],
                             TextFormField(

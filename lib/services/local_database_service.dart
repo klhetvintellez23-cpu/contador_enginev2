@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'contract_flow_service.dart';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:hive/hive.dart';
@@ -317,6 +318,28 @@ class LocalDatabaseService {
 
   Future<void> _writes = Future<void>.value();
 
+  static Map<String, dynamic> _auditView(Map<String, dynamic> state) {
+    final view = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode({...state}..remove('audit'))) as Map);
+    for (final app in rowsOf(view, 'applications')) {
+      final docs = app['identityDocs'] as Map?;
+      if (docs != null) {
+        for (final document in docs.values) {
+          if (document is Map) document.remove('bytes');
+        }
+      }
+      final flow = app['contractFlow'] as Map?;
+      for (final raw in flow?['versions'] as List? ?? []) {
+        final version = raw as Map;
+        version.remove('finalPdf');
+        for (final signature in version['signatures'] as List? ?? []) {
+          (signature as Map).remove('bytes');
+        }
+      }
+    }
+    return view;
+  }
+
   /// Una operación y su bitácora se guardan como una sola entrada de Hive.
   Future<T> transaction<T>(
       String action, T Function(Map<String, dynamic>) change,
@@ -331,7 +354,7 @@ class LocalDatabaseService {
         throw StateError('La sesión cambió. Reintenta.');
       }
       final state = _snapshot();
-      final before = jsonEncode({...state}..remove('audit'));
+      final before = _auditView(state);
       final value = change(state);
       final audit = (state['audit'] as List?) ?? [];
       final event = <String, dynamic>{
@@ -340,8 +363,8 @@ class LocalDatabaseService {
         'role': actor.role.name,
         'action': action,
         'date': DateTime.now().toIso8601String(),
-        'before': jsonDecode(before),
-        'after': {...state}..remove('audit'),
+        'before': before,
+        'after': _auditView(state),
         'previous_hash': audit.isEmpty ? '' : (audit.last as Map)['hash'],
       };
       event['hash'] = sha256.convert(utf8.encode(jsonEncode(event))).toString();
@@ -368,7 +391,16 @@ class LocalDatabaseService {
     final apps = rowsOf(state, 'applications')
         .where(
             (a) => _user!.role != UserRole.client || a['ownerId'] == _user!.id)
-        .toList();
+        .map((app) {
+      if (_user!.role == UserRole.analyst ||
+          _user!.role == UserRole.compliance) {
+        app.remove('contractFlow');
+      }
+      if (_user!.role == UserRole.analyst) {
+        app.remove('identityDocs');
+      }
+      return app;
+    }).toList();
     return {
       'applications': apps,
       'credit_payments': rowsOf(state, 'credit_payments')
@@ -757,6 +789,7 @@ class LocalDatabaseService {
           FinancialProfile.fromMap(
                   Map<String, dynamic>.from(a['profile'] as Map))
               .validate();
+          ContractFlowService.validateStoredApplication(a);
           if (![
             'draft',
             'submitted',

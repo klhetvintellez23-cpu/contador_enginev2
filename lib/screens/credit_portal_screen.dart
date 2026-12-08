@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/credit_engine.dart';
 import '../services/credit_service.dart';
+import '../services/contract_flow_service.dart';
 import '../services/local_database_service.dart';
 import '../services/totp_service.dart';
 import '../utils/app_theme.dart';
@@ -17,6 +19,8 @@ import 'credit_activation_screen.dart';
 import 'credit_settlement_screen.dart';
 import '../widgets/feci_fields.dart';
 import '../widgets/credit_conditions.dart';
+import '../widgets/identity_document_section.dart';
+import 'contract_flow_screen.dart';
 
 class CreditPortalScreen extends StatelessWidget {
   final bool embedded;
@@ -153,6 +157,7 @@ class CreditDetailScreen extends StatefulWidget {
 
 class _CreditDetailScreenState extends State<CreditDetailScreen> {
   final service = CreditService();
+  final contracts = ContractFlowService();
   bool busy = false;
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
@@ -245,8 +250,51 @@ class _CreditDetailScreenState extends State<CreditDetailScreen> {
                                     ]))),
                         const SizedBox(height: 12),
                         CreditFinancialSummary(application: app),
+                        if (role == UserRole.client ||
+                            role == UserRole.compliance ||
+                            role == UserRole.manager) ...[
+                          const SizedBox(height: 12),
+                          IdentityDocumentSection(
+                            documents: Map<String, dynamic>.from(
+                                app['identityDocs'] as Map? ?? {}),
+                            role: role,
+                            applicationStatus: status,
+                            onSave: (side, bytes) => run(() =>
+                                contracts.saveIdentity(widget.id, side, bytes)),
+                            onDelete: (side) => run(() =>
+                                contracts.deleteIdentity(widget.id, side)),
+                            onReview: (side, decision, note) => run(() =>
+                                contracts.reviewIdentity(
+                                    widget.id, side, decision, note)),
+                          ),
+                        ],
                         const SectionHeading('Acciones del expediente'),
                         Wrap(spacing: 8, runSpacing: 8, children: [
+                          if (status == 'approved' &&
+                              app['contractFlow'] is Map &&
+                              (role == UserRole.client ||
+                                  role == UserRole.manager))
+                            FilledButton.icon(
+                                onPressed: busy
+                                    ? null
+                                    : () => run(() async {
+                                          await Navigator.push<void>(
+                                              context,
+                                              MaterialPageRoute<void>(
+                                                  builder: (_) =>
+                                                      ContractFlowScreen(
+                                                          applicationId:
+                                                              widget.id)));
+                                        }),
+                                icon: const Icon(Icons.description_outlined),
+                                label: Text(role == UserRole.manager &&
+                                        (app['contractFlow']
+                                                as Map)['status'] ==
+                                            'toCreate'
+                                    ? 'Crear contrato'
+                                    : role == UserRole.client
+                                        ? 'Mis contratos'
+                                        : 'Revisar contrato')),
                           if (role == UserRole.client &&
                               ['draft', 'returned'].contains(status))
                             OutlinedButton(
@@ -267,6 +315,34 @@ class _CreditDetailScreenState extends State<CreditDetailScreen> {
                                                 data['terms'] as CreditTerms,
                                                 data['profile']
                                                     as FinancialProfile);
+                                            final images = data['identityDocs']
+                                                as Map<String, dynamic>;
+                                            for (final side in const [
+                                              'front',
+                                              'back'
+                                            ]) {
+                                              final image =
+                                                  images[side] as Map?;
+                                              final previous =
+                                                  (app['identityDocs']
+                                                      as Map?)?[side] as Map?;
+                                              if (image != null) {
+                                                if (previous?['sha256'] !=
+                                                        image['sha256'] ||
+                                                    previous?['review'] ==
+                                                        'retake') {
+                                                  await contracts.saveIdentity(
+                                                      widget.id,
+                                                      side,
+                                                      base64Decode(
+                                                          image['bytes']
+                                                              as String));
+                                                }
+                                              } else if (previous != null) {
+                                                await contracts.deleteIdentity(
+                                                    widget.id, side);
+                                              }
+                                            }
                                           }
                                         }),
                                 child: const Text('Editar solicitud')),
@@ -283,7 +359,7 @@ class _CreditDetailScreenState extends State<CreditDetailScreen> {
                                     ? null
                                     : () =>
                                         run(() => service.evaluate(widget.id)),
-                                child: const Text('Calcular DTI y scoring')),
+                                child: const Text('Evaluar capacidad de pago')),
                           if (canDecide)
                             ...{
                               'advance': role == UserRole.manager
@@ -345,6 +421,13 @@ class _CreditDetailScreenState extends State<CreditDetailScreen> {
                         ]),
                         if (status == 'approved' &&
                             role == UserRole.manager &&
+                            (app['contractFlow'] == null ||
+                                ((app['contractFlow'] as Map)['status'] ==
+                                        'confirmed' &&
+                                    (((app['contractFlow'] as Map)['versions']
+                                                as List)
+                                            .last as Map)['finalPdf'] !=
+                                        null)) &&
                             lifecycle != CreditLifecycle.active) ...[
                           const SizedBox(height: 20),
                           FilledButton.icon(
@@ -353,7 +436,7 @@ class _CreditDetailScreenState extends State<CreditDetailScreen> {
                                 CreditLifecycle.awaitingFormalization =>
                                   'Formalizar crédito',
                                 CreditLifecycle.formalized =>
-                                  'Registrar desembolso',
+                                  'Registrar entrega del dinero',
                                 _ => 'Conciliar crédito anterior'
                               }),
                               onPressed: busy
@@ -547,6 +630,7 @@ class CreditApplicationForm extends StatefulWidget {
 
 class _CreditApplicationFormState extends State<CreditApplicationForm> {
   final fields = <String, TextEditingController>{};
+  Map<String, dynamic> identityDocs = {};
   final form = GlobalKey<FormState>();
   AmortizationMethod method = AmortizationMethod.french;
   FeciTreatment feciTreatment = FeciTreatment.pending;
@@ -570,6 +654,9 @@ class _CreditApplicationFormState extends State<CreditApplicationForm> {
   void initState() {
     super.initState();
     final a = widget.application;
+    if (a?['identityDocs'] is Map) {
+      identityDocs = Map<String, dynamic>.from(a!['identityDocs'] as Map);
+    }
     final values = <String, dynamic>{
       'principal': 1000,
       'annualRate': 12,
@@ -651,6 +738,7 @@ class _CreditApplicationFormState extends State<CreditApplicationForm> {
         'purpose': fields['purpose']!.text.trim(),
         'terms': terms,
         'profile': profile,
+        'identityDocs': identityDocs,
         'send': send
       });
     } catch (e) {
@@ -874,7 +962,30 @@ class _CreditApplicationFormState extends State<CreditApplicationForm> {
                                 ] else if (step == 1) ...[
                                   field('income'),
                                   field('expenses'),
-                                  field('debtPayments')
+                                  field('debtPayments'),
+                                  if (!widget.managed) ...[
+                                    const SizedBox(height: 18),
+                                    IdentityDocumentSection(
+                                      documents: identityDocs,
+                                      role: UserRole.client,
+                                      applicationStatus: 'draft',
+                                      onSave: (side, bytes) async {
+                                        setState(() => identityDocs[side] = {
+                                              'bytes': base64Encode(bytes),
+                                              'sha256':
+                                                  ContractFlowService.digest(
+                                                      bytes),
+                                              'review': 'pending',
+                                              'note': '',
+                                            });
+                                      },
+                                      onDelete: (side) async {
+                                        setState(
+                                            () => identityDocs.remove(side));
+                                      },
+                                      onReview: (_, __, ___) async {},
+                                    ),
+                                  ],
                                 ] else
                                   review(),
                               ])))),

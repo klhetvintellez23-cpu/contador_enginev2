@@ -1,4 +1,5 @@
 import 'support/panama_contract_fixture.dart';
+import 'support/contract_flow_fixture.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,7 @@ void main() {
         'Comprar equipo',
         const CreditTerms(principal: 1000, annualRate: 12, months: 12),
         const FinancialProfile(income: 2000, expenses: 600, debtPayments: 100));
+    await addDemoIdentity(id, database: db);
     await expectLater(service.evaluate(id), throwsStateError);
     await expectLater(
         db.insertCustomer({'id': 'x', 'name': 'Intruso'}), throwsStateError);
@@ -62,6 +64,7 @@ void main() {
     await service.decide(id, 'advance', 'Revisión documental conforme');
     await login('admin');
     await service.decide(id, 'advance', 'Aprobado en simulación');
+    await confirmDemoContract(id, db, service);
     final app = service.applications.single;
     expect(app['quotedSchedule'], hasLength(12));
     expect(service.balance(app), isEmpty);

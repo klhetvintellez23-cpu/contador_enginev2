@@ -103,6 +103,11 @@ class CreditFinancialSummary extends StatelessWidget {
     final profile = application['profile'] as Map;
     final evaluation = application['evaluation'] as Map?;
     final money = NumberFormat.currency(symbol: 'USD ', decimalDigits: 2);
+    final income = (profile['income'] as num).toDouble();
+    final debtPayments = (profile['debtPayments'] as num).toDouble();
+    final proposedPayment =
+        (evaluation?['proposedPayment'] as num?)?.toDouble() ?? 0;
+    final maxDti = (evaluation?['maxDti'] as num?)?.toDouble() ?? 0.4;
     return FinanceGrid(minItemWidth: 340, children: [
       FinanceCard(
           child:
@@ -144,43 +149,46 @@ class CreditFinancialSummary extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                const Text('Evaluación financiera',
+                const Text('Resultado de capacidad de pago',
                     style:
                         TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 18),
-                FinanceGrid(children: [
-                  FinanceMetric(
-                      label: 'DTI · deuda / ingresos',
-                      value:
-                          '${((evaluation['dti'] as num) * 100).toStringAsFixed(2)}%'),
-                  FinanceMetric(
-                      label: 'Puntaje sobre 100',
-                      value: '${evaluation['score']}'),
-                ]),
-                const SizedBox(height: 16),
-                LinearProgressIndicator(
-                    value: (evaluation['dti'] as num).toDouble().clamp(0, 1),
-                    minHeight: 7,
-                    borderRadius: BorderRadius.circular(8),
-                    color: AppTheme.accent,
-                    backgroundColor: AppTheme.neutral,
-                    semanticsLabel: 'Relación entre deuda e ingresos'),
                 const SizedBox(height: 12),
-                DetailRows({
-                  'Disponible tras cuota':
-                      money.format(evaluation['disposableIncome'])
-                }),
-                const SizedBox(height: 8),
                 Text(
                     evaluation['eligible'] == true
-                        ? 'Recomendación favorable'
-                        : 'Recomendación no favorable',
+                        ? 'Cumple la regla de capacidad de pago'
+                        : 'No cumple la regla de capacidad de pago',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                const Text(
+                    'El analista revisa estos datos antes de registrar su decisión.',
+                    style: TextStyle(color: AppTheme.muted, height: 1.5)),
+                const SizedBox(height: 16),
+                DetailRows({
+                  'Cuotas con el nuevo crédito':
+                      money.format(debtPayments + proposedPayment),
+                  'Límite de cuotas para sus ingresos':
+                      money.format(income * maxDti),
+                  'Libre después de gastos y cuotas':
+                      money.format(evaluation['disposableIncome']),
+                }),
                 const SizedBox(height: 8),
-                Text(
-                    'Reglas v${evaluation['rulesVersion']}: ${evaluation['explanation']}',
-                    style: const TextStyle(
-                        color: AppTheme.muted, fontSize: 12, height: 1.5)),
+                ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('Ver cálculo y puntaje'),
+                    children: [
+                      DetailRows({
+                        'Deuda frente a ingresos (DTI)':
+                            '${((evaluation['dti'] as num) * 100).toStringAsFixed(1)}%',
+                        'Puntaje sobre 100': '${evaluation['score']}',
+                      }),
+                      const SizedBox(height: 8),
+                      Text(
+                          'Reglas v${evaluation['rulesVersion']}: ${evaluation['explanation']}',
+                          style: const TextStyle(
+                              color: AppTheme.muted,
+                              fontSize: 12,
+                              height: 1.5)),
+                    ]),
               ])),
         ],
       ]),
