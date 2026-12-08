@@ -210,7 +210,7 @@ class ExportHelper {
           'ALCANCE;Préstamos directos y créditos activados. El saldo de créditos amortizados incluye cuotas futuras y cargos pactados.');
 
       // Guardar el archivo
-      return DocumentFiles.save(
+      return await DocumentFiles.save(
           'Cuentas_Contador_Engine.csv', utf8.encode(csv.toString()));
     } catch (e) {
       return null;
@@ -339,7 +339,7 @@ class ExportHelper {
         ),
       );
 
-      return DocumentFiles.save(
+      return await DocumentFiles.save(
           'Reporte_Contador_Engine.pdf', await doc.save());
     } catch (e) {
       return null;
@@ -369,7 +369,7 @@ class ExportHelper {
             capitalHistory.map((e) => e.toMap(snakeCase: false)).toList(),
       };
 
-      return DocumentFiles.save('Respaldo_Contador_Engine.json',
+      return await DocumentFiles.save('Respaldo_Contador_Engine.json',
           utf8.encode(const JsonEncoder.withIndent('  ').convert(backup)));
     } catch (e) {
       return null;

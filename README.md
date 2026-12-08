@@ -1,4 +1,4 @@
-﻿# ContadorEngine · Gestión crediticia local
+# ContadorEngine · Gestión crediticia local
 
 Aplicación Flutter para administrar clientes, préstamos, cobros, capital y reportes.
 Administración utiliza Inicio, Solicitudes, Cartera y Perfil. Cartera conserva
@@ -28,7 +28,7 @@ inicio de sesión, compilación y solución de errores frecuentes.
 
 | Sistema | Guía | Estado |
 | --- | --- | --- |
-| Windows | [Instalar y ejecutar](docs/ejecutar-en-laptop.md#windows) | Compilación y ejecución verificadas localmente. |
+| Windows | [Instalar y ejecutar](docs/ejecutar-en-laptop.md#windows) | Compilación Release validada; el proceso inició correctamente en este equipo. |
 | Linux (Ubuntu/Debian) | [Instalar y ejecutar](docs/ejecutar-en-laptop.md#linux-ubuntu-y-debian) | Configuración incluida; pendiente de validación en una laptop Linux. |
 
 Versión de referencia: **Flutter 3.41.7 / Dart 3.11.5**. Las dependencias

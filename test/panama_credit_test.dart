@@ -301,7 +301,9 @@ void main() {
         'Rechaza contrato alterado y cierre futuro; preserva estado histórico antes de cerrar',
         () async {
       final id = await originate();
-      final before = DateTime.now();
+      // Windows clock precision can give consecutive DateTime.now() calls the
+      // same instant; keep the historical snapshot unambiguously before close.
+      final before = DateTime.now().subtract(const Duration(seconds: 1));
       final result = service.settlementQuote(id);
       await service.settle(id, result, 'Cierre TEST');
       expect(

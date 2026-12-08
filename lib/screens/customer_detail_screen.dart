@@ -614,37 +614,45 @@ class _LoanCardState extends State<_LoanCard> {
             ],
           ),
           const SizedBox(height: 24),
-          ExpansionTile(title: const Text('Desglose del préstamo'), children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              title: const Text('Desglose del préstamo'),
               children: [
-                _DetailItem(
-                    label: 'Monto Inicial',
-                    value: widget.currencyFormat
-                        .format(widget.loan.initialAmount)),
-                _DetailItem(
-                    label: 'Abonado',
-                    value: widget.currencyFormat.format(state.totalPaid)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _DetailItem(
+                        label: 'Monto Inicial',
+                        value: widget.currencyFormat
+                            .format(widget.loan.initialAmount)),
+                    _DetailItem(
+                        label: 'Abonado',
+                        value: widget.currencyFormat.format(state.totalPaid)),
+                  ],
+                ),
+                if (hasInterest) ...[
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _DetailItem(
+                          label: 'Capital pendiente',
+                          value: widget.currencyFormat
+                              .format(state.outstandingCapital)),
+                      _DetailItem(
+                          label: 'Interés pendiente',
+                          value: widget.currencyFormat
+                              .format(state.pendingInterest)),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 24),
               ],
             ),
-            if (hasInterest) ...[
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _DetailItem(
-                      label: 'Capital pendiente',
-                      value: widget.currencyFormat
-                          .format(state.outstandingCapital)),
-                  _DetailItem(
-                      label: 'Interés pendiente',
-                      value:
-                          widget.currencyFormat.format(state.pendingInterest)),
-                ],
-              ),
-            ],
-            const SizedBox(height: 24),
-          ]),
+          ),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

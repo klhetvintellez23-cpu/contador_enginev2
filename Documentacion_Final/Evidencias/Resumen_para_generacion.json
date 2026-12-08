@@ -1,0 +1,416 @@
+{
+  "criteriaRows": [
+    [
+      "Funcionalidad",
+      "Flujos locales de solicitud, decisión, formalización, capital, cobro y cartera.",
+      "Completo para el alcance local probado; no es banca conectada."
+    ],
+    [
+      "Usabilidad",
+      "UI adaptable, textos guiados, validaciones y tests widget en varios tamaños.",
+      "Parcial: no hay estudio con usuarios finales ni auditoría formal de accesibilidad."
+    ],
+    [
+      "Diseño",
+      "Sistema visual púrpura, tarjetas, navegación adaptable y capturas reales de pruebas.",
+      "Prototipo visual comprobado; aceptación subjetiva queda a criterio docente."
+    ],
+    [
+      "Innovación",
+      "Etapas separadas, scoring explicable, auditoría, dos métodos de amortización y evidencia contractual.",
+      "Parcial: no se hizo comparación académica o de mercado."
+    ],
+    [
+      "Presentación",
+      "Deck ejecutivo de 15 diapositivas, PDF, guion de tres y banco Q&A.",
+      "Artefactos listos; exposición oral y cronometraje quedan por realizar."
+    ],
+    [
+      "Pruebas y validación",
+      "102 pruebas, analyzer, builds web/Windows y arranque nativo.",
+      "Completo para automatización; capturas de error/pago/backup y aceptación física pendientes."
+    ],
+    [
+      "Escalabilidad y mantenibilidad",
+      "Servicios/modelos separados, reglas versionadas, pruebas y Big-O documentado.",
+      "Parcial: almacenamiento local, archivos UI/proveedor grandes, sin carga multiusuario."
+    ],
+    [
+      "Implicaciones éticas y sociales",
+      "Scoring explicable y orientativo; reconoce privacidad, sesgo y datos locales.",
+      "Parcial: sin revisión ética formal, análisis de sesgo ni cifrado integral."
+    ]
+  ],
+  "reqRows": [
+    [
+      "RF-01",
+      "Autenticación local por correo y contraseña; cierre de sesión y registro de solicitantes.",
+      "Implementado; pruebas de flujo y validaciones."
+    ],
+    [
+      "RF-02",
+      "Permisos por rol para solicitante, analista, cumplimiento y gerencia.",
+      "Implementado en servicios y pantallas; hay pruebas negativas."
+    ],
+    [
+      "RF-03",
+      "Crear/corregir borradores devueltos y enviar solicitudes a análisis.",
+      "Implementado; recorrido widget probado."
+    ],
+    [
+      "RF-04",
+      "Calcular DTI, ingreso disponible, puntaje y recomendación configurable.",
+      "Implementado; umbral predeterminado 40% estimado, configurable y versionado."
+    ],
+    [
+      "RF-05",
+      "Registrar decisiones por etapa con motivo e historial.",
+      "Implementado; sujeto a límites del almacenamiento local."
+    ],
+    [
+      "RF-06",
+      "Formalizar, asociar cliente y guardar evidencia antes del desembolso.",
+      "Implementado; validación en servicio y pantallas."
+    ],
+    [
+      "RF-07",
+      "Controlar capital disponible y registrar desembolso con fecha/referencia.",
+      "Implementado; prueba de capital insuficiente con reversión."
+    ],
+    [
+      "RF-08",
+      "Generar planes francés/alemán, cuotas, saldos y cargos separados.",
+      "Implementado; referencias numéricas probadas."
+    ],
+    [
+      "RF-09",
+      "Registrar, consultar y anular pagos con referencias y motivo.",
+      "Implementado; pruebas de pago/anulación."
+    ],
+    [
+      "RF-10",
+      "Mantener cartera histórica, clientes, préstamos, pagos, capital e informes.",
+      "Implementado como flujo distinto del crédito amortizado nuevo."
+    ],
+    [
+      "RF-11",
+      "Exportar reportes y respaldar/restaurar el negocio.",
+      "PDF/CSV/JSON y respaldo v3; pruebas ejecutadas."
+    ],
+    [
+      "RF-12",
+      "Consultar trazabilidad y auditoría de operaciones.",
+      "Implementado con eventos encadenados; no inviolable."
+    ]
+  ],
+  "testRows": [
+    [
+      "T-01",
+      "Acceso y verificación",
+      "Datos de cuenta ficticia; código vigente e incorrecto.",
+      "Enviar datos erróneos y luego verificar código.",
+      "Error controlado; solo sesión tras verificación.",
+      "Aprobada en suite.",
+      "test/auth_flow_test.dart; 01-acceso.png"
+    ],
+    [
+      "T-02",
+      "Solicitud con dato inválido",
+      "Ingreso 0; propósito y demás campos sintéticos.",
+      "Intentar avanzar y corregir el ingreso.",
+      "Mensaje de validación; no avanzar con valor inválido.",
+      "Aprobada.",
+      "test/credit_portal_test.dart; captura del error pendiente"
+    ],
+    [
+      "T-03",
+      "Simulador francés",
+      "USD 1,000; 12%; 12 meses.",
+      "Calcular sin guardar préstamo.",
+      "Primera cuota USD 88.85.",
+      "Aprobada.",
+      "test/installment_simulator_test.dart; 04-simulador-cuotas.png"
+    ],
+    [
+      "T-04",
+      "Simulador alemán",
+      "USD 1,000; 12%; 12 meses.",
+      "Cambiar método y calcular.",
+      "Capital constante y cuota decreciente; sin préstamo guardado.",
+      "Aprobada.",
+      "test/installment_simulator_test.dart"
+    ],
+    [
+      "T-05",
+      "Entrada inválida simulador",
+      "Tasa NaN; plazo 0.",
+      "Calcular en pantalla estrecha.",
+      "Mensajes de tasa/plazo; no producir resultado.",
+      "Aprobada.",
+      "test/installment_simulator_test.dart"
+    ],
+    [
+      "T-06",
+      "DTI/capacidad",
+      "Ingreso 2,000; gastos 1,000; deuda 200; cuota 400.",
+      "Ejecutar evaluación.",
+      "DTI 30%, disponible 400, favorable bajo maxDti=40%.",
+      "Aprobada; ingreso cero también se rechaza.",
+      "test/credit_engine_test.dart; 06-expediente-DTI.png"
+    ],
+    [
+      "T-07",
+      "Ciclo por roles",
+      "Solicitud y roles de prueba.",
+      "Enviar/evaluar/revisar/decidir; probar rol incorrecto.",
+      "Etapas válidas; rol incorrecto bloqueado; motivo registrado.",
+      "Aprobada en pruebas de flujo/permisos.",
+      "test/role_credit_flow_test.dart; 14-inicio-gerencia-solicitud.png"
+    ],
+    [
+      "T-08",
+      "Capital insuficiente",
+      "Crédito formalizado, capital menor que desembolso.",
+      "Intentar activar.",
+      "Revertir activación y conservar formalización.",
+      "Aprobada.",
+      "test/credit_activation_test.dart"
+    ],
+    [
+      "T-09",
+      "Referencia francesa",
+      "USD 1,000; 12%; 2 cuotas; inicio 31-ene-2026.",
+      "Generar calendario.",
+      "Dos cuotas 507.51; vencimiento 28-feb-2026.",
+      "Aprobada.",
+      "test/credit_engine_test.dart"
+    ],
+    [
+      "T-10",
+      "Referencia alemana",
+      "USD 1,000; 12%; 2 cuotas.",
+      "Generar plan alemán.",
+      "Capital 500; pagos 510 y 505.",
+      "Aprobada.",
+      "test/credit_engine_test.dart"
+    ],
+    [
+      "T-11",
+      "Pago/corte/sobrepago",
+      "Pago parcial posterior al corte; luego exceso.",
+      "Conciliar al corte; probar sobrepago.",
+      "Excluir pago futuro y rechazar exceso.",
+      "Aprobada.",
+      "test/credit_engine_test.dart"
+    ],
+    [
+      "T-12",
+      "Caja conciliada",
+      "Préstamo directo, desembolso y cobro.",
+      "Actualizar cartera/cierre.",
+      "Movimientos reflejados una vez.",
+      "Aprobada.",
+      "test/local_provider_regression_test.dart"
+    ],
+    [
+      "T-13",
+      "Respaldo/restauración",
+      "JSON v3 y archivo alterado/duplicado.",
+      "Exportar, restaurar y probar archivo inválido.",
+      "Estado válido; rechazar inconsistencia.",
+      "Aprobada.",
+      "test/credit_activation_test.dart"
+    ],
+    [
+      "T-14",
+      "Adaptabilidad/navegación",
+      "390×844, 360×740, 1280×800 y texto ampliado.",
+      "Navegar y validar formularios.",
+      "Sin excepción/desbordamiento en casos probados.",
+      "Aprobada en widgets; no dispositivo físico.",
+      "test/ui_redesign_test.dart; test/credit_portal_test.dart"
+    ],
+    [
+      "T-15",
+      "Exportación",
+      "CSV y PDF con datos de prueba.",
+      "Generar bytes.",
+      "CSV contiene datos y PDF inicia con %PDF.",
+      "Aprobada.",
+      "test/credit_activation_test.dart"
+    ],
+    [
+      "T-16",
+      "Análisis/build/arranque",
+      "Flutter 3.47.7/Dart 3.13.5; proyecto actual.",
+      "Analyze, suite, build Web JS y Windows Release; revisar Wasm opcional.",
+      "Analyzer limpio; 102/102 pruebas; build Web JS y Windows Release correctos. Wasm opcional con avisos en dos paquetes.",
+      "Aprobado el 8-dic: analyze, tests, builds e inicio Windows activo durante 5 s.",
+      "Evidencias/Registro_de_validacion.md; build/web; build/windows/x64/runner/Release/mi_app_flutter.exe"
+    ],
+    [
+      "T-17",
+      "Campos vacíos en acceso",
+      "Correo y contraseña vacíos.",
+      "Pulsar Iniciar sesión en viewport 360×740.",
+      "Mensajes de correo y contraseña; no abre sesión.",
+      "Aprobada en prueba widget.",
+      "test/credit_portal_test.dart; captura visual del error pendiente"
+    ]
+  ],
+  "guide": [
+    [
+      "Acceso",
+      "01-acceso.png",
+      "phone",
+      "Ingresar con una cuenta local asignada.",
+      "Escribe correo y contraseña, pulsa Iniciar sesión y completa el código que aparece en pantalla si se solicita.",
+      "Se abre inicio según rol. El código es simulado: no llega por correo/SMS.",
+      "Correo/clave incorrectos, código vencido o bloqueo temporal. Verifica datos y solicita ayuda al equipo."
+    ],
+    [
+      "Panel de gerencia",
+      "02-inicio-gerencia.png",
+      "phone",
+      "Consultar cartera y accesos.",
+      "Revisa Disponible para prestar. Pulsa Abrir cartera, Cobros de hoy o Solicitudes recientes.",
+      "Se abre la sección. Las cifras son ficticias.",
+      "La cifra no representa dinero bancario; una lista vacía puede no ser error."
+    ],
+    [
+      "Cartera y clientes",
+      "03-cartera-clientes.png",
+      "phone",
+      "Buscar o abrir una ficha local.",
+      "En Cartera > Clientes, busca nombre/identificación. Abre ficha. Usa Añadir para una ficha verificada.",
+      "La lista se filtra; el detalle muestra créditos y movimientos.",
+      "Limpia el filtro si no hay resultado. La identidad de la captura es sintética."
+    ],
+    [
+      "Simular cuotas",
+      "04-simulador-cuotas.png",
+      "phone",
+      "Comparar métodos sin crear un préstamo.",
+      "Abre Nuevo préstamo > Simular cuotas. Completa monto, tasa, plazo; elige Francés/Alemán y tratamiento FECI. Pulsa Calcular cuotas.",
+      "Se muestran cuotas y cargos; volver no registra préstamo.",
+      "Montos/tasa/plazo fuera de rango producen validaciones. Es cálculo académico."
+    ],
+    [
+      "Revisar solicitud",
+      "05-solicitud-revision.png",
+      "phone",
+      "Confirmar condiciones antes de enviar.",
+      "Completa pasos previos. En Paso 3 de 3 revisa monto, plazo, método, tasa y cuotas. Regresa si hay error; envía solo al confirmar.",
+      "Borrador listo para análisis. La imagen solo muestra revisión final.",
+      "Capturas de pasos 1 y 2 pendientes. Datos inválidos detienen avance."
+    ],
+    [
+      "Enviar solicitud",
+      "12-solicitud-enviada.png",
+      "phone",
+      "Enviar y consultar el estado.",
+      "Desde Mis solicitudes, abre el borrador, pulsa Enviar a análisis y espera confirmación. Vuelve a la lista.",
+      "Mensaje de confirmación y estado En análisis. Datos ficticios.",
+      "Si falta un campo, corrígelo; solicitud devuelta se puede revisar."
+    ],
+    [
+      "Bandeja",
+      "13-bandeja-solicitudes.png",
+      "phone",
+      "Filtrar estados del rol.",
+      "Abre Solicitudes. Usa Todas, Para revisar, En revisión o Aprobadas. Busca y abre un expediente.",
+      "Lista o mensaje Todo al día.",
+      "Bandeja vacía no indica error."
+    ],
+    [
+      "Evaluar expediente",
+      "06-expediente-DTI.png",
+      "landscape",
+      "Revisar capacidad de pago.",
+      "Comprueba ingresos, gastos, deudas, DTI, disponible y puntaje. Analista guarda evaluación conforme al rol.",
+      "Ejemplo ficticio: DTI 9.44%, puntaje 82, favorable. Umbral 40% estimado/configurable.",
+      "Ingreso cero/datos inválidos se rechazan. No consulta APC ni da decisión oficial."
+    ],
+    [
+      "Revisión gerencial",
+      "14-inicio-gerencia-solicitud.png",
+      "phone",
+      "Abrir solicitudes de gerencia.",
+      "Revisa la tarjeta Solicitudes recientes y pulsa Revisar solicitud. Confirma rol antes de decidir.",
+      "Abre expediente y etapa siguiente. Captura muestra En gerencia, no aprobación final.",
+      "Rol incorrecto debe ser rechazado."
+    ],
+    [
+      "Formalizar",
+      "07-formalizacion.png",
+      "phone",
+      "Asociar cliente y evidencia tras aprobación.",
+      "Abre Formalizar crédito. Selecciona cliente verificado; registra si no existe. Completa datos y referencias de contrato/copia; revisa y confirma.",
+      "Estado Pendiente de desembolso; aún no se entregó dinero.",
+      "Falta cliente/evidencia/FECI puede bloquear. Un nombre no verifica identidad."
+    ],
+    [
+      "Desembolsar",
+      "08-desembolso-confirmacion.png",
+      "phone",
+      "Registrar una entrega externa ya realizada.",
+      "Introduce fecha real y referencia. Confirma solo al comprobar operación y capital.",
+      "Activa cuenta y plan. Toast confirma acuerdo, no transferencia bancaria.",
+      "Capital insuficiente bloquea activación; no inventes referencias."
+    ],
+    [
+      "Préstamo directo",
+      "15-nuevo-prestamo.png",
+      "phone",
+      "Iniciar ruta heredada desde Cartera.",
+      "Pulsa Nuevo préstamo, selecciona cliente, simula y define condiciones; continúa formalización/entrega según pantalla.",
+      "Definir condiciones no registra entrega; préstamos históricos conservan sus reglas.",
+      "Sin cliente el botón se deshabilita; no confundir con solicitud por roles."
+    ],
+    [
+      "Comprobantes/pagos",
+      "09-comprobantes.png",
+      "phone",
+      "Consultar recibos; registrar desde el crédito.",
+      "Abre Cartera > Cobros, busca cliente y abre ficha. El detalle permite registrar pago con monto/fecha/referencia.",
+      "Captura muestra clientes sin comprobantes; no prueba pago registrado.",
+      "Captura de pago/anulación pendiente. Referencia duplicada o monto inválido debe corregirse."
+    ],
+    [
+      "Informes",
+      "10-informes.png",
+      "phone",
+      "Revisar métricas por periodo.",
+      "Abre Cartera > Informes. Revisa ganancia/métricas y elige 7D, 30D o Año si aparece.",
+      "Agregados locales; imagen muestra escenario sin ganancia cobrada.",
+      "Gráfico vacío puede deberse a falta de movimientos. No es estado bancario."
+    ],
+    [
+      "Ajustes",
+      "11-ajustes.png",
+      "phone",
+      "Configurar negocio, capital, cobros, seguridad y respaldos.",
+      "Desde Perfil/Ajustes, abre Negocio, Capital, Cobros, Seguridad, Respaldo, Actualizaciones o Cuenta. Verifica antes de guardar.",
+      "Grupos expandibles muestran opciones. No se capturó cada diálogo.",
+      "No compartir datos; respaldo debe protegerse."
+    ],
+    [
+      "Respaldar/restaurar",
+      "11-ajustes.png",
+      "phone",
+      "Generar o recuperar JSON compatible.",
+      "Abre Administración avanzada > Respaldar negocio completo. Para restaurar, selecciona archivo compatible y revisa validación antes de confirmar.",
+      "Respaldo v3 contiene negocio/auditoría; excluye contraseña/sesión/TOTP.",
+      "La imagen no muestra una restauración. Captura de confirmación pendiente; conserva otra copia."
+    ],
+    [
+      "Cerrar sesión",
+      "02-inicio-gerencia.png",
+      "phone",
+      "Terminar sesión y cerrar app.",
+      "En Perfil/Cuenta pulsa Cerrar sesión y confirma. Luego cierra ventana Windows o pestaña web.",
+      "Regresa a Acceso; datos confirmados permanecen locales.",
+      "Espera confirmación de operaciones antes de salir."
+    ]
+  ]
+}
